@@ -28,3 +28,4 @@ __pycache__/
 /*.json
 /*.html
 !/index.html
+/本机实训指南.md
