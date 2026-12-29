@@ -1,12 +1,25 @@
-# StorePick Studio
+# RL Train & Serve · 强化学习推训平台
 
-用一个中文门店助手学习大语言模型的训练、推理与版本管理。训练使用 MLX、Qwen3-0.6B-Base 和 LoRA，工作台在 Apple Silicon Mac 上运行。每次实验独立保存，可暂停监督微调、切换版本、回滚和复查强化学习候选。
+在 Apple Silicon Mac 上动手训练和评测语言模型。用 MLX 和 LoRA 微调 Qwen3-0.6B-Base，观察模型如何采样、计算奖励、更新参数，再比较训练前后的推理结果。
+
+当前示例任务是 **StorePick 中文门店助手**。用户要求步行不超过 80 米，最近的合适门店却在 180 米外。模型学会拒绝这次请求后，还能在有合适门店时正确推荐吗？
+
+- **强化学习**　对同一道题多次采样，比较不同奖励规则，查看 GRPO 组内优势，更新 LoRA，最后在 368 道题上独立复评候选版本。
+- **监督微调与推理服务**　从用户反馈生成示范，训练并验收新版本。在本机切换模型、发起推理或回滚。GRPO 候选单独保存，复评不会改变服务版本。
 
 [演进计划](ROADMAP.md)　·　[决策记录](DECISIONS.md)　·　[新机准备](llm-lab/README.md)　·　[回归规则](review_gate.py)
 
 ## 快速开始
 
-新克隆先按 [llm-lab 说明](llm-lab/README.md) 建立 Python 3.12 环境、准备基模与训练起点。只生成合成题库可以执行 `python3.12 llm-lab/bootstrap.py --data-only`，无需联网或 GPU。
+克隆项目后，用 Python 3.12 生成并核验合成题库。这一步无需下载模型或使用 GPU。
+
+```sh
+git clone https://github.com/sweetcoolhl-maker/rl-train-serve.git
+cd rl-train-serve
+python3.12 llm-lab/bootstrap.py --data-only
+```
+
+要运行完整训练与推理，先按 [llm-lab 说明](llm-lab/README.md) 建立 Python 3.12 环境、准备基模与训练起点。
 
 准备完成后，在访达双击 [打开强化学习.command](打开强化学习.command)，或在项目根目录运行 `./打开强化学习.command`。希望从最初的用户反馈开始，可以使用 [打开推训平台.command](打开推训平台.command)。服务只监听本机，保留终端，在任务结束后按 Control+C 退出。重复打开时会连接同一个工作区。
 

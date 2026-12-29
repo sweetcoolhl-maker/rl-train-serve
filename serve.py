@@ -88,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(
                     200,
                     {
-                        "studio": "StorePick",
+                        "studio": "RL Train & Serve",
                         "local": True,
                         "instance": self.server.instance,
                     },
@@ -188,7 +188,7 @@ def main():
             dict(port=server.server_port, instance=server.instance),
         )
         url = f"http://127.0.0.1:{server.server_port}/" + suffix
-        print("StorePick 推训工作台", url, flush=True)
+        print("RL Train & Serve · 强化学习推训平台", url, flush=True)
         print("只在这台 Mac 运行。训练期间请保留终端，结束时按 Control+C。", flush=True)
         if p.open:
             webbrowser.open_new_tab(url)

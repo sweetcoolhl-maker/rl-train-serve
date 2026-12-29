@@ -146,10 +146,10 @@ function render(){
  if(page>phase&&page<6)page=phase;
  const nav=(n,i)=>{let locked=i<6&&i>phase,done=i<phase;
  return `<button data-do="page-${i}" class="${i===page?'active':''} ${done?'done':''}" ${locked?'disabled':''}>${i>5?icon(i===6?'log':i===8?'logo':'learn'):`<span class="index">${done?'✓':i+1}</span>`}${n}</button>`};
- const brand=`<aside><div class="brand"><div class="logo">${icon('logo')}</div><b>StorePick<small>模型推训工作台 · 1.2</small></b></div><div class="label">本次迭代</div><div class="nav stages">${names.slice(0,6).map(nav).join('')}</div><div class="nav subnav">${nav(names[8],8)}${nav(names[6],6)}${nav(names[7],7)}</div><div class="sidetip">本机教学环境<br>Qwen3 · MLX · Apple GPU</div></aside>`;
+ const brand=`<aside><div class="brand"><div class="logo">${icon('logo')}</div><b>RL Train &amp; Serve<small>强化学习推训平台 · 1.2</small></b></div><div class="label">本次迭代</div><div class="nav stages">${names.slice(0,6).map(nav).join('')}</div><div class="nav subnav">${nav(names[8],8)}${nav(names[6],6)}${nav(names[7],7)}</div><div class="sidetip">本机教学环境<br>Qwen3 · MLX · Apple GPU</div></aside>`;
  const toggle=offline?'<small>仅回放实测记录</small>':!(standardRef?.evaluation&&shortRef?.evaluation&&grpoRef?.after)?'':`<div class="switch"><button aria-pressed="${live}" data-do="live">我来操作</button><button aria-pressed="${!live}" data-do="reference">实测回放</button></div>`;
  let top=`<header class="bar top"><div class="row"><b id="modeltag">门店助手</b><span class="tag ${busy?'busy':''}"><i></i>${live?(busy?'任务执行中':s.live+' · 本机服务'):'实测记录'}</span></div><div class="row">${toggle}${live?btn('＋ 另开实验','new','sm new',!!busy):''}</div></header>`;
- let caption=page<6?'任务 01　 /　门店助手的 80 米需求　 ·　'+(page+1)+' / 6':page===8?'任务 02　 /　门店助手的强化学习　 ·　GRPO':'StorePick　/　'+names[page];
+ let caption=page<6?'任务 01　 /　门店助手的 80 米需求　 ·　'+(page+1)+' / 6':page===8?'任务 02　 /　门店助手的强化学习　 ·　GRPO':'RL Train &amp; Serve　/　'+names[page];
  const title=`<div class="intro"><div class="kicker">${caption}</div><h1>${titles[page]}</h1><p>${intros[page]}</p></div>`;
  let banner=live?'':`<div class="bar busyline">${chip('只读 · 不执行训练')}<div class="switch"><button aria-pressed="${ref===standardRef}" data-do="standard">96 步 · 完整迭代</button><button aria-pressed="${ref===shortRef}" data-do="short">8 步 · 拦截发布</button></div></div>`;
  if(page===8)banner='';

@@ -1,4 +1,4 @@
-# 在新克隆中准备 StorePick
+# 为 RL Train & Serve 准备本地模型和 StorePick 示例
 
 以下命令都从项目内的 `llm-lab/` 运行。使用 Python 3.12。完整训练需要 Apple Silicon Mac、Metal 和 curl。
 
