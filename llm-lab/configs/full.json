@@ -1,0 +1,12 @@
+{
+  "seed": 20261229,
+  "sizes": {"corpus":4096,"sft":4096,"dpo":512,"rl":512,"more":512,"dev":128,"test":384,"shift":192,"flip":128},
+  "adapter": {"fine_tune_type":"lora","num_layers":16,"lora_parameters":{"rank":8,"scale":2.0,"dropout":0.0,"keys":["self_attn.q_proj","self_attn.k_proj","self_attn.v_proj","self_attn.o_proj"]}},
+  "cpt": {"steps":80,"batch":4,"seq":128,"lr":0.00015,"save":40},
+  "sft": {"steps":512,"batch":8,"lr":0.00018,"save":128},
+  "dpo": {"steps":64,"batch":8,"lr":0.000022,"beta":0.15,"save":16},
+  "rl": {"steps":128,"batch":4,"lr":0.000006,"group":4,"temperature":1.0,"eps":0.2,"beta":0.025,"epochs":2,"save":32},
+  "control": {"steps":128,"batch":4,"lr":0.000006,"save":32},
+  "eval_batch": 12, "max_new": 9,
+  "gate": {"format":0.98,"exact":0.72,"no_match_recall":0.70,"general_nll_delta":0.75,"flip_pair":0.4}
+}
