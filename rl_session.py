@@ -10,6 +10,7 @@ STEPS = {
     "rl_relative": "计算组内优势",
     "rl_update": "用这组回答训练 LoRA",
     "rl_compare": "重新加载候选模型并采样",
+    "rl_review": "候选复评 · 两个版本各 368 题",
 }
 SERVICES = ("儿童椅", "自提柜", "包间", "露台", "停车位", "充电桩")
 
@@ -34,8 +35,14 @@ def settings(body, s):
         raise ValueError("A 已在 230 米处，请避免两家店距离相同")
     if type(body.get("count")) is not int or body["count"] not in (2, 4, 8):
         raise ValueError("每组可以采样 2、4 或 8 份")
+    if body.get("rule", "strict-v1") not in ("strict-v1", "format-v1"):
+        raise ValueError("请选择有效奖励规则")
     return {
-        k: body[k] for k in ("source", "service", "radius", "meters", "seed", "count")
+        **({"rule": body["rule"]} if "rule" in body else {}),
+        **{
+            k: body[k]
+            for k in ("source", "service", "radius", "meters", "seed", "count")
+        },
     }
 
 
@@ -45,6 +52,10 @@ def check_step(s, action):
         return
     if not r:
         raise ValueError("请先采样")
+    if action == "rl_review" and all(
+        r.get(k) for k in ("scored", "relative", "trained", "after")
+    ):
+        return
     required = next(
         (
             name
@@ -119,7 +130,8 @@ def job(run: Path, s, track):
     ):
         raise ValueError("采样记录或起点已改变，请另起一轮")
     w, draws, cfg = r["world"], r["before"]["draws"], r["settings"]
-    scored = engine.score(w, draws)
+    rule = cfg.get("rule", "strict-v1")
+    scored = engine.score(w, draws, rule)
     if action == "rl_reward":
         return dict(**r, scored=scored)
     if scored != r["scored"]:
@@ -133,7 +145,7 @@ def job(run: Path, s, track):
     if action == "rl_update":
         track("读取本轮采样概率，更新独立的 LoRA 权重")
         dest = folder / uid
-        result = engine.update(start, w, draws, dest)
+        result = engine.update(start, w, draws, dest, rule)
         verified(start, r["files"])
         files = identity(dest)
         if files["adapters.safetensors"] == r["files"]["adapters.safetensors"]:
@@ -145,10 +157,43 @@ def job(run: Path, s, track):
     dest = verified(folder / r["trained"]["folder"], r["trained"]["files"])
     if read(dest / "training.json") != dict(rollout=r["digest"], **r["trained"]):
         raise ValueError("训练记录与采样批次不一致")
+    if action == "rl_review":
+        from core import sha
+        from reevaluate import evaluate_pair, verify_report
+        from review_gate import assess
+
+        if read(folder / "result.json") != {
+            k: v for k, v in r.items() if k != "review"
+        }:
+            raise ValueError("本轮复采记录有变动，复评未完成")
+        report = evaluate_pair(start, dest, track, exclude_world=w)
+        info = report["manifest"]
+        if (info["before"], info["after"], info["base"]) != (
+            r["files"],
+            r["trained"]["files"],
+            s["base"],
+        ):
+            raise ValueError("本次评测使用的权重不匹配，复评未完成")
+        stats = verify_report(report, exclude_world=w)
+        report["gate"] = assess(stats)
+        info.update(
+            round_id=r["id"], rollout=r["digest"], reward_rule=rule, completed=stamp()
+        )
+        filename = folder / "reviews" / (uid + ".json")
+        write(filename, report)
+        return dict(
+            r,
+            review=dict(
+                id=uid,
+                sha256=sha(filename),
+                passed=report["gate"]["passed"],
+                summary=stats,
+            ),
+        )
     after = engine.sample(dest, w, cfg["count"], cfg["seed"])
     if after["prompt"] != r["before"]["prompt"] or len(after["draws"]) != cfg["count"]:
         raise ValueError("更新后的对照输入不一致")
-    after["scored"] = engine.score(w, after["draws"])
+    after["scored"] = engine.score(w, after["draws"], rule)
     result = dict(**r, after=after)
     write(folder / "result.json", result)
     return result

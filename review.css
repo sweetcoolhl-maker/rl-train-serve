@@ -1,0 +1,93 @@
+/* Scope all rules to the GRPO comparison. The host also renders SFT tables. */
+#candidate-review {
+  --track: #eaf0f4;
+  font-variant-numeric: tabular-nums;
+  scroll-margin-top: 18px;
+}
+#candidate-review [data-review-inspect] {scroll-margin-block:16px}
+#candidate-review .rv-verdict {
+  padding:16px 18px;
+  background:#fff6ec;
+  border-radius:12px;
+}
+#candidate-review .rv-pass {background:#eef8f3}
+#candidate-review .rv-verdict p {margin-bottom:5px}
+#candidate-review .rv-verdict details {padding:6px 0 0}
+#candidate-review .rv-rules {display:grid;gap:5px;padding:0;margin:9px 0 0;list-style:none;font-size:14px}
+#candidate-review .rv-rules li {display:grid;grid-template-columns:3.6em 1fr;align-items:baseline}
+#candidate-review th,#candidate-review td {text-align:right;padding:10px 6px}
+#candidate-review th:first-child {text-align:left;overflow-wrap:anywhere}
+#candidate-review tbody th {color:var(--ink);font-size:14px}
+#candidate-review table {margin:8px 0 14px;table-layout:fixed}
+#candidate-review .rv-score th:first-child {width:23%}
+#candidate-review .rv-score th:nth-child(2),#candidate-review .rv-score th:nth-child(3) {width:25%}
+#candidate-review .rv-score tbody th {padding:4px 0}
+#candidate-review .rv-score tbody button {
+  border:1px solid transparent;
+  border-radius:7px;
+  min-height:36px;
+  text-align:left;
+  padding:5px 7px;
+  font-weight:540;
+  color:var(--green);
+  line-height:1.4;
+}
+#candidate-review button[aria-pressed=true] {color:var(--green);background:var(--light);border-color:#bedfd4}
+#candidate-review .rv-score tbody button[aria-pressed=true] {background:var(--light)}
+#candidate-review .rv-score tbody button:hover {background:#f0f6f4;border-color:#9bbfb5}
+#candidate-review .rv-score tbody button span {font-weight:700}
+#candidate-review .rv-tally {display:flex;align-items:center;justify-content:flex-end;gap:8px}
+#candidate-review .rv-tally b {min-width:62px;font-weight:550}
+#candidate-review .rv-tally i {
+  --color:#8da6bc;
+  border-radius:6px;
+  width:100%;
+  height:7px;
+  background:linear-gradient(to right,var(--color) var(--portion),var(--track) var(--portion));
+}
+#candidate-review .rv-tally .end {--color:#168871}
+#candidate-review .rv-filters {margin:14px 0}
+#candidate-review .rv-pager {border-top:1px solid var(--border);padding-top:14px}
+#candidate-review .rv-prompt {
+  margin:14px 0 5px;
+  white-space:pre-line;
+  background:#eef5f4;
+  padding:14px 16px;
+  line-height:1.85;
+  border-radius:11px;
+  overflow-wrap:anywhere;
+}
+#candidate-review .rv-cases th:first-child {width:42%}
+#candidate-review .rv-selected {background:#edf6f2}
+#candidate-review .rv-raw {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#candidate-review article {margin-top:14px}
+#candidate-review article b {font-size:13px}
+#candidate-review article pre {margin:5px 0 10px}
+#candidate-review pre {max-height:22rem;overflow:auto}
+@media (max-width:1100px) {
+  #candidate-review .rv-score th:nth-child(2),#candidate-review .rv-score th:nth-child(3) {width:23%}
+  #candidate-review .rv-score th:first-child {width:25%}
+}
+@media (max-width:670px) {
+  #candidate-review .rv-score th:first-child {width:31%}
+  #candidate-review .rv-score th:nth-child(2),#candidate-review .rv-score th:nth-child(3) {width:18%}
+  #candidate-review th,#candidate-review td {padding:8px 1px;font-size:12px}
+  #candidate-review .rv-tally i {display:none}
+  #candidate-review .rv-tally b {min-width:0}
+  #candidate-review .rv-score tbody button {padding:4px 2px}
+  #candidate-review .rv-score tbody button span {display:none}
+  #candidate-review tbody th {font-size:12px}
+  #candidate-review .rv-verdict {padding:12px}
+  #candidate-review .rv-verdict h3 {font-size:15px}
+  #candidate-review .rv-rules,#candidate-review p,#candidate-review button.sm {font-size:13px}
+  #candidate-review .rv-prompt {padding:10px}
+  #candidate-review .rv-raw {grid-template-columns:1fr;gap:0}
+  #candidate-review .rv-pager {gap:5px}
+  #candidate-review .rv-pager small {font-size:12px;overflow-wrap:anywhere}
+}
+@media (max-width:440px) {
+  #candidate-review .rv-pager small {order:-1;width:100%;text-align:center}
+  #candidate-review .rv-pager button {flex:1}
+  #candidate-review .rv-score,#candidate-review .rv-cases {letter-spacing:-.02em}
+  #candidate-review .rv-score .rv-tally b {font-size:11px}
+}

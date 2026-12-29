@@ -12,13 +12,15 @@ DEFAULTS = dict(
 )
 
 
-def run(directory):
+def run(directory, review=False):
     studio = Studio(directory)
     try:
         original = studio.state()
         source = source_path(studio.path(), original, "warm")
         start = identity(source)
         for action in STEPS:
+            if action == "rl_review" and not review:
+                continue
             s = studio.state()
             x = studio.launch(
                 dict(
@@ -61,8 +63,9 @@ def run(directory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--record", type=Path)
+    parser.add_argument("--review", action="store_true")
     options = parser.parse_args()
     with TemporaryDirectory() as tmp:
-        result = run(Path(tmp))
+        result = run(Path(tmp), review=options.review)
         if options.record:
             write(options.record, result)

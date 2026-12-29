@@ -7,17 +7,20 @@ from pathlib import Path
 
 import core
 import rl_session
+import test_support
 import worker
 from verify_grpo import DEFAULTS
 
 
 class RoundTests(unittest.TestCase):
     def setUp(self):
-        self.r = core.read(core.ROOT / "grpo.json")
-        self.s = core.init_state("test")
+        self.r = test_support.sampled()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.run = Path(self.tmp.name)
+        self.root = self.run
+        test_support.setup_start(self)
+        self.s = core.init_state("test")
 
     def test_order_and_duplicate_submission(self):
         for a in ("rl_reward", "rl_relative", "rl_update", "rl_compare"):

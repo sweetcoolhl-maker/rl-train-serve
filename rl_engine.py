@@ -7,11 +7,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
-LAB = Path(__file__).resolve().parents[1] / "llm-lab"
+from studio_paths import LAB
+
 if str(LAB) not in sys.path:
     sys.path.insert(0, str(LAB))
 
-from lab.task import LABELS, render, reply, reward, verify_id
+from lab.task import LABELS, parse, render, reply, reward, verify_id
 
 TEMPERATURE = 1.0
 MAX_NEW = 9
@@ -56,11 +57,19 @@ def sample(adapter: Path, world: dict, count: int, seed: int) -> dict:
     }
 
 
-def score(world: dict, draws: list) -> dict:
-    """Only an exact, correctly terminated JSON answer earns one point."""
+def score(world: dict, draws: list, rule="strict-v1") -> dict:
+    """Keep the original binary rule and an optional partial format bonus."""
+    if rule not in ("strict-v1", "format-v1"):
+        raise ValueError("未知奖励规则")
+    points = [reward(world, d["text"], d["ended"]) for d in draws]
+    if rule == "format-v1":
+        points = [
+            1.0 if p else 0.2 if d["ended"] and parse(d["text"]) else 0.0
+            for p, d in zip(points, draws, strict=True)
+        ]
     return {
         "gold": verify_id(world),
-        "rewards": [reward(world, d["text"], d["ended"]) for d in draws],
+        "rewards": points,
     }
 
 
@@ -68,8 +77,8 @@ def relative(rewards: list) -> dict:
     import numpy as np
     from lab.train import advantages
 
-    if len(rewards) < 2 or any(r not in (0, 1) for r in rewards):
-        raise ValueError("本轮需要至少两条 0 或 1 的奖励")
+    if len(rewards) < 2 or any(r not in (0, 0.2, 1) for r in rewards):
+        raise ValueError("本轮需要至少两条有效奖励")
     values = np.asarray([rewards], dtype=np.float32)
     return {
         "mean": float(values.mean()),
@@ -97,7 +106,9 @@ def _validate(codec, draws):
             raise ValueError("采样的文本、词元、终止标记或概率不一致，请重新采样")
 
 
-def update(adapter: Path, world: dict, draws: list, dest: Path) -> dict:
+def update(
+    adapter: Path, world: dict, draws: list, dest: Path, rule="strict-v1"
+) -> dict:
     """Train only the adapter, retaining the original rollout's per-token logp."""
     import mlx.core as mx
     import mlx.optimizers as optim
@@ -116,7 +127,7 @@ def update(adapter: Path, world: dict, draws: list, dest: Path) -> dict:
     adapter, dest = Path(adapter), Path(dest)
     if dest.exists():
         raise ValueError("本轮输出目录已存在，请勿覆盖已有模型")
-    stats = relative(score(world, draws)["rewards"])
+    stats = relative(score(world, draws, rule)["rewards"])
     if stats["std"] == 0:
         raise ValueError("本组奖励相同，缺少组内比较信号。请换一组采样再训练")
     codec = Codec()

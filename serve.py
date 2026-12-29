@@ -17,7 +17,8 @@ PUBLIC = {
     "/grpo.js": "grpo.js",
     "/app.css": "app.css",
     "/grpo.css": "grpo.css",
-    "/api/grpo": "grpo.json",
+    "/review.js": "review.js",
+    "/review.css": "review.css",
 }
 STATIC = {
     "/lab.html": LAB / "从零到发布.html",
@@ -65,10 +66,23 @@ class Handler(BaseHTTPRequestHandler):
             path = urlsplit(self.path).path
             if path == "/api/state":
                 return self.reply(200, self.server.studio.snapshot())
-            if path in ("/api/reference", "/api/short"):
-                ref = ROOT / (
-                    "example.json" if path == "/api/reference" else "short.json"
+            if path.startswith("/api/reviews/"):
+                return self.reply(200, self.server.studio.report(path.split("/")[-1]))
+            if path == "/api/resources":
+                return self.reply(
+                    200,
+                    {
+                        "lab": STATIC["/lab.html"].exists(),
+                        "rollout": STATIC["/rollout.html"].exists(),
+                    },
                 )
+            samples = {
+                "/api/reference": "example.json",
+                "/api/short": "short.json",
+                "/api/grpo": "grpo.json",
+            }
+            if path in samples:
+                ref = ROOT / samples[path]
                 return self.reply(200, read(ref) if ref.exists() else {})
             if path == "/api/health":
                 return self.reply(

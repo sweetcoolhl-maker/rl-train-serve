@@ -14,9 +14,8 @@ from pathlib import Path
 
 import rl_session
 from gate import RULES, assess
+from studio_paths import LAB, ROOT
 
-ROOT = Path(__file__).resolve().parent
-LAB = ROOT.parent / "llm-lab"
 DEFAULT = ROOT / "workspace"
 FIRST = LAB / "runs/first/dpo_slow"
 BASE = LAB / ".cache/Qwen3-0.6B-Base"
@@ -285,6 +284,31 @@ class Studio:
                 )
             ]
             return s
+
+    def report(self, uid):
+        """Serve a completed review by opaque ID, only for the selected experiment."""
+        with self.lock:
+            s = self.state()
+            for r in [s.get("rl"), *s.get("rl_history", [])]:
+                ref = r and r.get("review")
+                if not ref or ref["id"] != uid:
+                    continue
+                file = (
+                    self.path() / "grpo" / r["id"] / "reviews" / (ref["id"] + ".json")
+                )
+                if not file.is_file() or sha(file) != ref["sha256"]:
+                    raise ValueError("评测记录缺失或摘要不符，请重新评测")
+                result = read(file)
+                m = result["manifest"]
+                if (m["round_id"], m["rollout"], m["before"], m["after"]) != (
+                    r["id"],
+                    r["digest"],
+                    r["files"],
+                    r["trained"]["files"],
+                ):
+                    raise ValueError("复评报告与训练轮次不一致")
+                return result
+            raise ValueError("请切回报告所属实验")
 
     def launch(self, body):
         with self.lock:

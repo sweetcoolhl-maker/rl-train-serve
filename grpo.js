@@ -3,11 +3,11 @@
 const RL = (() => {
  const phases = ['选模型','出题','看采样','算奖励','比优势','更新 LoRA','再采样'];
  const models = {
-   warm:['距离任务 · 短监督微调','V1 又学了 16 步距离规则。它仍会在 B 和 N 之间犹豫，适合观察这次更新。'],
-   sft:['通用选店 · 监督微调','之前的 128 步 SFT 检查点。它擅长找最近的店，可能会忽略距离上限。'],
+   warm:['距离任务 · 短监督微调','在已有模型上做过距离任务微调，适合观察它如何权衡推荐和拒绝。'],
+   sft:['通用选店 · 监督微调','根据开发集选择的 SFT 检查点。它擅长找最近的店，可能会忽略距离上限。'],
    own:['本次实验 · SFT 候选版','用你在「模型训练」中完成的候选权重。即使已发布，也只在副本上练习。']
  };
- const defaults = {source:'warm',radius:80,service:'儿童椅',meters:180,count:4,seed:20261230};
+ const defaults = {rule:'strict-v1',source:'warm',radius:80,service:'儿童椅',meters:180,count:4,seed:20261230};
  let view=0, cfg={...defaults}, stateId='', prev='', draft=true, historyId='', replayStep=0;
  const live=()=>modeLive();
  function stage(r){
@@ -49,6 +49,7 @@ const RL = (() => {
  const pct=n=>n>0&&n<.0005?'<0.05%':(n*100).toFixed(1)+'%';
  const signed=(x,n=3)=>(x>0?'+':'')+x.toFixed(n).replace('-','−');
  const answer=d=>d.ended&&/^\{"id":"[ABCN]"\}$/.test(d.text)?JSON.parse(d.text).id:'?';
+ const hitsCount=arr=>arr.filter(v=>v===1).length;
  const sum=arr=>arr.reduce((a,b)=>a+b,0);
  const code=(label)=>label==='N'?'N · 没有合适的店':label==='?'?'未按格式作答':format(label);
  function go(n,label){return btn(label+icon('next'),'rl-to-'+n)}
@@ -72,7 +73,7 @@ const RL = (() => {
    }).join('');
    const left=block(big('选择已经学过选店的模型',chip('Qwen3-0.6B-Base'))+
     '<div class="rl-models">'+choices+'</div>'+
-    note('它和工作台里的 V1、V2 有什么关系？','<p>短监督微调版从 V1 开始，沿用已有的距离实验。你在工作台训练的 8 步或 96 步候选是另一条分支。这两种起点可以分别试，练习结果不会替换服务。</p>'));
+    note('它和工作台里的 V1、V2 有什么关系？','<p>短监督微调版沿用已有距离实验选出的模型。你在工作台训练的 8 步或 96 步候选是另一条分支。这两种起点可以分别试，练习结果不会替换服务。</p>'));
    return split(left,act('这轮做什么？','用同一道题让模型尝试多次。你来检查哪些回答得分，决定何时更新参数。',go(1,r?'查看本轮题目':'下一步，给模型出题'))+
     '<div class="rl-process"><b>推理采样</b><span>→</span><b>规则打分</b><span>→</span><b>训练</b></div>',
     tip('开始时只读起点权重。第 6 步才会写出新的 LoRA 文件。','note'));
@@ -93,6 +94,7 @@ const RL = (() => {
      note('这道题如何传给模型？',pre(r?r.before.prompt:promptText(v))));
    const count=[2,4,8].map(k=>btn(k+' 份','rl-count-'+k,v.count===k?'sm primary':'sm',!!r)).join('');
    return split(left,big('采样设置')+'<small>'+models[v.source][0]+'</small><b>同一题生成几份回答？</b><div class="cluster">'+count+'</div>'+
+       '<label class="field">训练奖励<select id="rl-rule" '+(r?'disabled':'')+'>'+option('strict-v1','严格正确 · 答对 1 分',v.rule||'strict-v1')+option('format-v1','格式加分 · 格式 0.2 + 正确 0.8',v.rule)+'</select></label>'+
        '<label class="field">随机种子'+num('seed',v.seed,'随机种子',r)+'</label>'+
        '<p>第一次保留默认值，观察四次尝试会不会选同一家店。种子控制随机抽取，温度固定为 1。</p>'+
        forward(1,'开始采样 · '+v.count+' 份','rl_sample'),
@@ -111,9 +113,9 @@ const RL = (() => {
    if(n>=4)cols+='<th>优势</th><th>方向</th>';
    const rows=r.before.draws.map((d,i)=>{
      const a=answer(d),reward=r.scored?.rewards[i],adv=r.relative?.advantages[i];
-     const tone=n<3?'':reward?'pos':'neg';
+     const tone=n<3?'':reward===1?'pos':'neg';
      return '<tr><td>#'+(i+1)+'</td><td><span class="rl-answer '+tone+'">'+a+'</span><span class="rl-extra">'+html(a==='?'?'格式或结束符异常':code(a).split(' · ').pop())+'</span></td>'+
-       (n>=3?'<td><b class="'+(reward?'ok':'danger')+'">'+reward+'</b></td>':'')+
+       (n>=3?'<td><b class="'+(reward===1?'ok':'danger')+'">'+reward+'</b></td>':'')+
        (n>=4?'<td class="'+(adv>0?'ok':adv<0?'danger':'')+'">'+signed(adv)+'</td><td>'+(adv>0?'↑ 鼓励':adv<0?'↓ 抑制':'持平')+'</td>':'')+'</tr>'
    }).join('');
    return '<table class="rl-table"><thead><tr>'+cols+'</tr></thead><tbody>'+rows+'</tbody></table>';
@@ -134,15 +136,20 @@ const RL = (() => {
      right=act('你觉得哪份能得分？','A 和 B 都有需要的服务。请先检查距离，想好答案再让规则程序打分。',forward(2,'计算奖励','rl_reward'));
      info='这里的每一行都是一次独立生成。即使回答相同，也保留每一次尝试。采样还没有更新模型。';
    }else if(n===3){
-     right=act('规则答案　'+code(sc.gold),reasoning(r),fact('答对次数',sum(sc.rewards)+' / '+sc.rewards.length)+fact('平均奖励',(sum(sc.rewards)/sc.rewards.length).toFixed(3))+forward(3,'计算组内优势','rl_relative'));
-     info='只有选对、严格按 JSON 格式作答并正常结束，才能得到 1 分。其余回答记 0 分。';
+     right=act('规则答案　'+code(sc.gold),reasoning(r),fact('答对次数',hitsCount(sc.rewards)+' / '+sc.rewards.length)+fact('平均奖励',(sum(sc.rewards)/sc.rewards.length).toFixed(3))+forward(3,'计算组内优势','rl_relative'));
+     info=r.settings.rule==='format-v1'?'格式正确且正常结束得 0.2 分，选对再加 0.8 分。独立评测仍然要求完全正确。':'选对、严格按 JSON 格式作答并正常结束得 1 分，其余回答记 0 分。';
+     left+=block(big('奖励对照',chip('同一批回答'))+'<p>切换打分方式不会改变刚才生成的回答。只有出题时选定的规则用于参数更新。</p>'+
+      '<table><tr><th>打分方式</th><th>各次奖励</th><th>均值</th></tr>'+['strict-v1','format-v1','n-only'].map((key,i)=>{
+       const points=r.before.draws.map(d=>{const k=answer(d);return i===2?Number(k==='N'):k===sc.gold?1:(i===1&&k!=='?' ? 0.2 : 0)});
+       return '<tr><td>'+['严格正确','格式加分','只奖 N'][i]+(key===(r.settings.rule||'strict-v1')?' · 本轮':'')+'</td><td>'+points.join('　')+'</td><td>'+(sum(points)/points.length).toFixed(3)+'</td></tr>';
+      }).join('')+'</table><p class="quiet">只奖 N 是故意设置的反例，仅供比较。即使门店在范围内，这条规则也会错误地鼓励拒绝。若所有回答格式都正确，格式加分主要改变奖励尺度，标准化后的优势可能几乎不变。</p>');
    }else{
      const tied=adv.std===0;
      right=act(tied?'这组没有分差':'哪些回答值得鼓励？',tied?'所有回答奖励相同，这道题无法提供相对方向。练习在这里停下，你可以换一个随机种子。':'高于组内均分的回答得到正优势，低于均分的得到负优势。下一步用这些方向调整模型。',fact('平均奖励',adv.mean.toFixed(3))+fact('组内标准差',adv.std.toFixed(3))+
        (tied?btn('换种子，再采一组','rl-again'):forward(4,'开始 GRPO 训练 · 2 步','rl_update')));
      info=tied?'这是单题练习的选择。多题训练还可能有其他题、KL 约束和优化器历史在起作用。':'算优势时模型权重保持不变。下一步，平台用这组回答做两次参数更新，只改 LoRA。';
      left+=block('<h3>从奖励到优势</h3><p>每份奖励先减去组内平均值，再除以标准差加 0.0001。加上这个小数可以避免除以零。</p>'+pre('第 1 份　('+sc.rewards[0]+' − '+adv.mean.toFixed(3)+') ÷ ('+adv.std.toFixed(3)+' + 0.0001) ≈ '+signed(adv.advantages[0])));
-     if(sum(sc.rewards)===1){
+     if(r.settings.rule!=='format-v1'&&hitsCount(sc.rewards)===1){
        const win=sc.rewards.indexOf(1)+1, miss=sc.rewards.indexOf(0)+1;
        left+=block(note('如果平台重复收了一条回答，会发生什么？',
          '<p>这组只有第 '+win+' 份得到了 1 分。假设第 '+miss+' 份被重复投递，平台只数数量，就可能用重复的 0 分回答挤掉第 '+win+' 份。</p>'+
@@ -184,15 +191,36 @@ const RL = (() => {
  function compare(r){
    const k=r.scored.gold,v=r.before.probabilities[k],w=r.after.probabilities[k];
    const a=r.scored.rewards,b=r.after.scored.rewards;
-   const hits=(key,ds,arr)=>'<div class="bar fact"><span>'+key+'</span><div class="cluster">'+mini(ds)+'</div><b>'+sum(arr)+' / '+arr.length+'</b></div>';
+   const hits=(key,ds,arr)=>'<div class="bar fact"><span>'+key+'</span><div class="cluster">'+mini(ds)+'</div><b>'+hitsCount(arr)+' / '+arr.length+'</b></div>';
    const freq=block(big('实际采到什么？',chip('右侧为答对次数'))+hits('更新前',r.before.draws,a)+hits('更新后',r.after.draws,b)+
       '<small>两次都使用随机种子 '+r.settings.seed+'。每个方块代表一次生成。</small>'+originals(r.after.draws));
    const right=act('正确答案　'+code(k),'生成这份标准答案的概率'+(Math.abs(w-v)<0.0005?'基本不变。':w>v?'上升了。':'下降了。'),
      '<div class="rl-delta">'+html(pct(v))+' → '+html(pct(w))+'</div><b>'+signed((w-v)*100,2)+' 个百分点</b>'+
      '<p>这道题参与了训练。要判断其他题是否也有提升，需要用没参加训练的新题评测。</p>'+
-     (live()?btn('换种子，从起点再试','rl-again')+btn('重新选模型','rl-reset','wide'):btn('从头回放','rl-to-0','wide')));
+     (live()&&r.review?btn('查看候选复评'+icon('next'),'rl-results'):'')+
+     (live()&&!historyId?btn(r.review?'重新评测 · 368 题':'评测其他问题 · 368 题','rl_review',r.review?'wide':'primary wide')+'<small>同一题库分别运行起点与候选。只推理，不训练或切换服务。</small>':'')+
+     (live()?btn('换种子，从起点再试','rl-again','wide')+btn('重新选模型','rl-reset','wide'):btn('从头回放','rl-to-0','wide')));
    const url=offline?'../work/rollout-lab/一条回答如何改变训练.html':'/rollout.html';
-   return split(chart(r)+freq,right,block('<h3>下一步可以试什么？</h3><p>把上限设为 80 米，把 B 门店设为 70 米。现在该选哪一家？再从起点模型采样，看看会不会出现 N。</p><a class="small" target="_blank" rel="noopener" href="'+url+'">延伸实验 · 重复收到一份回答会怎样？ ↗</a>'));
+   return split(chart(r)+freq,right,block('<h3>下一步可以试什么？</h3><p>把上限设为 80 米，把 B 门店设为 70 米。现在该选哪一家？再从起点模型采样，看看会不会出现 N。</p>'+(resources.rollout?'<a class="small" target="_blank" rel="noopener" href="'+url+'">延伸实验 · 重复收到一份回答会怎样？ ↗</a>':'')))+reportPanel(r);
+ }
+ let loaded=null, loading=null, scrollReport=false;
+ function openReport(){scrollReport=true}
+ function reportPanel(r){
+   if(!live()||!r.review)return '';
+   const id=r.review.id;
+   const link=()=>'<a href="/api/reviews/'+encodeURIComponent(id)+'" download="review-'+encodeURIComponent(id)+'.json">下载完整复评记录 ↓</a>';
+   if(loaded?.id===id){
+     if(scrollReport){scrollReport=false;requestAnimationFrame(()=>$('candidate-review')?.scrollIntoView({block:'start'}))}
+     if(loaded.error)return tip(html(loaded.error),'warn');
+     return Review.render(loaded.details)+'<div class="block">'+link()+'</div>';
+   }
+   if(loading!==id){
+     loading=id;
+     api('/api/reviews/'+encodeURIComponent(id)).then(details=>{if(loading===id)loaded={id,details}})
+     .catch(e=>{if(loading===id)loaded={id,error:e.message}})
+     .finally(()=>{if(loading===id){loading=null;if(page===8&&live()&&round()?.review?.id===id)render()}});
+   }
+   return '<p class="poll">正在加载逐题复评记录…</p>';
  }
  function history(){
    if(!live()||!mine.rl)return '';
@@ -209,13 +237,14 @@ const RL = (() => {
    const part=[chooser,question,group,group,group,trained,compare][n](r,n);
    const back=n?btn('← 上一步','rl-to-'+(n-1),'sm'):'';
    const again=live()&&active&&n<6?btn('另练一轮','rl-reset','sm'):'';
-   const extra=r&&n>1?note('查看本轮题面与模型信息',fact('起点',models[r.settings.source][0])+fact('采样种子',r.settings.seed)+pre(r.before.prompt)+pre('采样批次　'+r.id+'\n摘要　'+r.digest)):'';
+   const extra=r&&n>1?note('查看本轮题面与模型信息',fact('起点',models[r.settings.source][0])+fact('采样种子',r.settings.seed)+fact('奖励规则',r.settings.rule==='format-v1'?'格式加分 · v1':'严格正确 · v1')+pre(r.before.prompt)+pre('采样批次　'+r.id+'\n摘要　'+r.digest)):'';
    return '<div class="rl">'+header+nav(n)+part+'<div class="bar block">'+back+again+'</div>'+extra+'</div>';
  }
  function changed(el){
    if(el.id==='rl-history'){
      historyId=el.value===mine.rl.id?'':el.value;draft=false;
      cfg={...round().settings};move(stage(round()));
+   }else if(el.id==='rl-rule'){cfg.rule=el.value;
    }else if(el.id==='rl-service'){
      cfg.service=el.value;
    }else return;
@@ -227,6 +256,12 @@ const RL = (() => {
    const p=document.querySelector('.rl .card details pre');if(p)p.textContent=promptText(cfg);
  }
  async function handle(a){
+   if(a==='rl-results'){
+     if(loaded?.error){loaded=null;openReport();render()}
+     else if($('candidate-review'))$('candidate-review').scrollIntoView({block:'start'});
+     else openReport();
+     return;
+   }
    if(a.startsWith('rl-to-'))move(Number(a.slice(6)));
    else if(a==='rl-reset'||a==='rl-again')resetDraft(a==='rl-reset');
    else if(a.startsWith('rl-model-'))cfg.source=a.slice(9);
@@ -244,5 +279,5 @@ const RL = (() => {
    }
    render();
  }
- return {content,handle,input,changed};
+ return {content,handle,input,changed,openReport};
 })();

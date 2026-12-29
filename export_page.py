@@ -20,11 +20,11 @@ def build():
     payload = json.dumps(examples, ensure_ascii=False, separators=(",", ":")).replace(
         "<", "\\u003c"
     )
-    for f in ("app.css", "grpo.css"):
+    for f in ("app.css", "grpo.css","review.css"):
         source = source.replace(
             f'<link rel="stylesheet" href="/{f}">', "<style>" + read(f) + "</style>"
         )
-    for f in ("grpo.js", "app.js"):
+    for f in ("review.js","grpo.js", "app.js"):
         source = source.replace(
             f'<script src="/{f}"></script>', "<script>" + read(f) + "</script>"
         )

@@ -44,6 +44,10 @@ class RelativeTrainingTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "本组奖励相同"):
                 rl.update(Path("unused"), world(), draws, Path("unused-output"))
 
+    @unittest.skipUnless(
+        (LAB / ".cache/Qwen3-0.6B-Base/tokenizer.json").is_file(),
+        "local tokenizer required",
+    )
     def test_token_text_alignment(self):
         from lab.mlx_engine import Codec
 

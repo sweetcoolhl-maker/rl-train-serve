@@ -115,15 +115,16 @@ function records(s){
 }
 function further(){
  let a=offline?'../llm-lab/从零到发布.html':'/lab.html',b=offline?'../work/rollout-lab/一条回答如何改变训练.html':'/rollout.html';
+ if(!resources.lab)a=null;if(!resources.rollout)b=null;
  let items=[
  ['01','模型是从哪里来的？','从随机参数训练小模型，再从 Qwen 基模继续训练。跟着数据看预训练、微调、偏好训练和强化学习怎样改变权重。','打开已有训练实验',a],
  ['02','错误接收一份回答，为什么会影响训练？','从真实的 GRPO 采样看旧回答抢先到达，切换接收策略，观察训练参数和开发题怎样变化。','打开已有采样回放',b],
  ['03','训练到一半被抢占怎么办？','回到标准训练，点“下个检查点暂停”，再恢复，比较同一预算下的权重。下一步再引入多机分片和调度。','',null],
  ['04','一张卡要先训练，还是先回答用户？','后续设计。在固定算力下同时跑请求和训练任务，测用户等待、训练进度和旧样本比例。当前版本只提供单机串行执行。','',null]];
- return '<div class="stack">'+block(big('先用一组回答完成 GRPO 训练',chip('已上线','good'))+'<p>选一个 SFT 起点，观察模型怎样在门店选择中尝试、得分和调整参数。</p>'+next('进入强化学习',8))+items.map(([i,t,x,label,url])=>block(big(i+'　'+t,chip(url?'已有实验':i==='03'?'当前可体验':'后续计划'))+'<p class="quiet">'+x+'</p>'+(url?'<a class="primary" target="_blank" rel="noopener" href="'+url+'">'+label+' ↗</a>':''))).join('')+'</div>'
+ return '<div class="stack">'+block(big('先用一组回答完成 GRPO 训练',chip('已上线','good'))+'<p>选一个 SFT 起点，观察模型怎样在门店选择中尝试、得分和调整参数。</p>'+next('进入强化学习',8))+items.filter(([i,t,x,label,url])=>url||!label).map(([i,t,x,label,url])=>block(big(i+'　'+t,chip(url?'已有实验':i==='03'?'当前可体验':'后续计划'))+'<p class="quiet">'+x+'</p>'+(url?'<a class="primary" target="_blank" rel="noopener" href="'+url+'">'+label+' ↗</a>':''))).join('')+'</div>'
 }
 
-let shortRef=null,standardRef=null,grpoRef=null;
+let shortRef=null,standardRef=null,grpoRef=null,resources={lab:true,rollout:true};
 function behind(n,s){
  const jobs=[
  ['推理服务','用户请求 + 当前模型','把问题和三家店的状态转成固定提示词。模型自由生成答案，独立的规则程序再判断对错。此时没有更新参数。','原始回答、实际版本和耗时','worker.py › infer · engine.py › predict'],
@@ -145,8 +146,8 @@ function render(){
  if(page>phase&&page<6)page=phase;
  const nav=(n,i)=>{let locked=i<6&&i>phase,done=i<phase;
  return `<button data-do="page-${i}" class="${i===page?'active':''} ${done?'done':''}" ${locked?'disabled':''}>${i>5?icon(i===6?'log':i===8?'logo':'learn'):`<span class="index">${done?'✓':i+1}</span>`}${n}</button>`};
- const brand=`<aside><div class="brand"><div class="logo">${icon('logo')}</div><b>StorePick<small>模型推训工作台</small></b></div><div class="label">本次迭代</div><div class="nav stages">${names.slice(0,6).map(nav).join('')}</div><div class="nav subnav">${nav(names[8],8)}${nav(names[6],6)}${nav(names[7],7)}</div><div class="sidetip">本机教学环境<br>Qwen3 · MLX · Apple GPU</div></aside>`;
- const toggle=offline?'<small>仅回放实测记录</small>':`<div class="switch"><button aria-pressed="${live}" data-do="live">我来操作</button><button aria-pressed="${!live}" data-do="reference">实测回放</button></div>`;
+ const brand=`<aside><div class="brand"><div class="logo">${icon('logo')}</div><b>StorePick<small>模型推训工作台 · 1.2</small></b></div><div class="label">本次迭代</div><div class="nav stages">${names.slice(0,6).map(nav).join('')}</div><div class="nav subnav">${nav(names[8],8)}${nav(names[6],6)}${nav(names[7],7)}</div><div class="sidetip">本机教学环境<br>Qwen3 · MLX · Apple GPU</div></aside>`;
+ const toggle=offline?'<small>仅回放实测记录</small>':!(standardRef?.evaluation&&shortRef?.evaluation&&grpoRef?.after)?'':`<div class="switch"><button aria-pressed="${live}" data-do="live">我来操作</button><button aria-pressed="${!live}" data-do="reference">实测回放</button></div>`;
  let top=`<header class="bar top"><div class="row"><b id="modeltag">门店助手</b><span class="tag ${busy?'busy':''}"><i></i>${live?(busy?'任务执行中':s.live+' · 本机服务'):'实测记录'}</span></div><div class="row">${toggle}${live?btn('＋ 另开实验','new','sm new',!!busy):''}</div></header>`;
  let caption=page<6?'任务 01　 /　门店助手的 80 米需求　 ·　'+(page+1)+' / 6':page===8?'任务 02　 /　门店助手的强化学习　 ·　GRPO':'StorePick　/　'+names[page];
  const title=`<div class="intro"><div class="kicker">${caption}</div><h1>${titles[page]}</h1><p>${intros[page]}</p></div>`;
@@ -167,7 +168,7 @@ async function api(url,data){
  return x
 }
 function reset(target){page=target;
- if(!offline&&(target===8||location.hash==='#grpo'))history.replaceState(null,'',location.pathname+(page===8?'#grpo':''));
+ if(!offline&&(target===8||['#grpo','#review'].includes(location.hash)))history.replaceState(null,'',location.pathname+(page===8?'#grpo':''));
  idx=0;sample=0;filter='improved';meters=180;limited=true;window.scrollTo({top:0});notice=''}
 async function refresh(){
  let old=mine;
@@ -175,6 +176,7 @@ async function refresh(){
  if(!modeLive())return;
  if(old&&old.id!==mine.id)reset(mine.phase);
  if(old?.job&&!mine.job&&!mine.problem){
+   if(old.job.action==='rl_review'&&page===8)RL.openReport();
    if(old.job.action==='deploy'&&page===4)reset(5);
    if(['predict','rollback','restore'].includes(old.job.action)&&page===5){
      const w=mine.calls[0].world;meters=w.shops[1].m;limited=!!w.radius;
@@ -225,14 +227,15 @@ $('desk').addEventListener('change',e=>{
 async function init(){
  if(offline){[standardRef,shortRef,grpoRef]=window.STUDIO_OFFLINE;ref=standardRef}
  else{
-   [mine,standardRef,shortRef,grpoRef]=await Promise.all([api('/api/state'),api('/api/reference'),api('/api/short'),api('/api/grpo')]);
+   [mine,standardRef,shortRef,grpoRef,resources]=await Promise.all([api('/api/state'),api('/api/reference'),api('/api/short'),api('/api/grpo'),api('/api/resources')]);
    ref=standardRef;page=mine.phase;if(page===4&&!mine.evaluation?.passed)page=3;
    if(mine.live==='V2'&&mine.calls.length){let w=mine.calls[0].world;meters=w.shops[1].m;limited=!!w.radius}
    setInterval(async()=>{if(!polling&&!pending&&mine?.job){polling=true;try{await refresh()}catch(e){failure(e)}finally{polling=false}}},700)
    window.addEventListener('focus',()=>{if(!pending&&!mine.job&&modeLive())refresh().catch(failure)});
  }
- if(location.hash==='#grpo'||window.START_GRPO)page=8;
- if(!offline)window.addEventListener('hashchange',()=>{if(location.hash==='#grpo'){reset(8);render()}});
+ if(['#grpo','#review'].includes(location.hash)||window.START_GRPO)page=8;
+ if(location.hash==='#review')RL.openReport();
+ if(!offline)window.addEventListener('hashchange',()=>{if(['#grpo','#review'].includes(location.hash)){if(location.hash==='#review')RL.openReport();reset(8);render()}});
  render()
 }
 init().catch(failure);

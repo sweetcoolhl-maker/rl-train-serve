@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import core
+import test_support
 import worker
 from gate import assess
 
@@ -13,11 +14,12 @@ class StudioContract(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.s = core.read(core.ROOT / "example.json")
+        test_support.setup_start(self)
+        self.s = test_support.example(True)
 
     def test_budget_choices(self):
         for name, ok in [("example", True), ("short", False)]:
-            s = core.read(core.ROOT / (name + ".json"))
+            s = test_support.example(ok)
             e = s["evaluation"]
             result = assess(e["rows"], e["incident"])
             self.assertIs(result["passed"], ok)
